@@ -1,5 +1,6 @@
 import { type NextRequest, NextResponse } from "next/server"
 import { validateReportData, generateReportId, sanitizeInput } from "@/lib/validation"
+import { validateReportUpdate, sanitizeUpdateInput } from "@/lib/validation-update"
 import { handleApiError, ValidationError, NotFoundError, logError } from "@/lib/error-handler"
 import { createReport, getAllReports, getReportById, updateReport, deleteReport } from "@/lib/database/reports"
 import type { Report } from "@/lib/models/Report"
@@ -98,26 +99,36 @@ export async function PUT(request: NextRequest) {
 
     const rawUpdateData = await request.json()
 
-    // Sanitize update data
+    // Sanitize update data using the new sanitization function
     const sanitizedUpdateData = {
       ...rawUpdateData,
-      title: rawUpdateData.title ? sanitizeInput(rawUpdateData.title) : undefined,
-      description: rawUpdateData.description ? sanitizeInput(rawUpdateData.description) : undefined,
-      location: rawUpdateData.location ? sanitizeInput(rawUpdateData.location) : undefined,
-      response: rawUpdateData.response ? sanitizeInput(rawUpdateData.response) : undefined,
+      title: rawUpdateData.title ? sanitizeUpdateInput(rawUpdateData.title) : undefined,
+      description: rawUpdateData.description ? sanitizeUpdateInput(rawUpdateData.description) : undefined,
+      location: rawUpdateData.location ? sanitizeUpdateInput(rawUpdateData.location) : undefined,
+      response: rawUpdateData.response ? sanitizeUpdateInput(rawUpdateData.response) : undefined,
+      name: rawUpdateData.name ? sanitizeUpdateInput(rawUpdateData.name) : undefined,
+      class: rawUpdateData.class ? sanitizeUpdateInput(rawUpdateData.class) : undefined,
+      contact: rawUpdateData.contact ? sanitizeUpdateInput(rawUpdateData.contact) : undefined,
+      witnesses: rawUpdateData.witnesses ? sanitizeUpdateInput(rawUpdateData.witnesses) : undefined,
+      previousReports: rawUpdateData.previousReports ? sanitizeUpdateInput(rawUpdateData.previousReports) : undefined,
+      injuryDescription: rawUpdateData.injuryDescription ? sanitizeUpdateInput(rawUpdateData.injuryDescription) : undefined,
+      status: rawUpdateData.status,
+      category: rawUpdateData.category,
+      urgency: rawUpdateData.urgency,
+      anonymous: rawUpdateData.anonymous,
+      hasInjuries: rawUpdateData.hasInjuries,
+      bullyingType: rawUpdateData.bullyingType,
+      frequency: rawUpdateData.frequency,
     }
 
-    // Validate update data (partial validation)
-
-    const validation = validateReportData(sanitizedUpdateData)
-    const errorMessage = Object.values(validation.errors)[0]
-    // skip validation if the only error is about name when anonymous is true and also secret is provided
-    if (!validation.isValid && !secret && errorMessage !== "Nama harus diisi jika tidak anonim") {
-      // do stuff here
+    // Use the new update validation - only validates fields being updated
+    const validation = validateReportUpdate(sanitizedUpdateData)
+    
+    if (!validation.isValid && !secret) {
       throw new ValidationError("Validation failed", validation.errors)
     }
 
-    const existingReport = await getReportById(id) // bikin fungsi ini kalau belum ada
+    const existingReport = await getReportById(id)
 
     let updates: { date: string; message: string }[] = existingReport?.updates ?? []
 
