@@ -37,26 +37,35 @@ const urgencyColors = {
 
 export function ReportCard({ report, onDetailClick, showFullDetails = false }: ReportCardProps) {
   return (
-    <div className="flex items-center justify-between p-4 border rounded-lg">
-      <div className="flex-1">
-        <div className="flex items-center gap-2 mb-1">
-          <Badge variant="outline" className="text-xs">
+    <div className="flex flex-col sm:flex-row sm:items-center justify-between p-4 border rounded-lg gap-3 sm:gap-4">
+      <div className="flex-1 min-w-0">
+        <div className="flex flex-wrap items-center gap-2 mb-2">
+          <Badge variant="outline" className="text-xs shrink-0">
             {report.id}
           </Badge>
-          <Badge className={statusColors[report.status as keyof typeof statusColors]}>{report.status}</Badge>
+          <Badge className={`${statusColors[report.status as keyof typeof statusColors]} text-xs shrink-0`}>
+            {report.status}
+          </Badge>
           {report.urgency && (
-            <Badge className={urgencyColors[report.urgency as keyof typeof urgencyColors]}>{report.urgency}</Badge>
+            <Badge className={`${urgencyColors[report.urgency as keyof typeof urgencyColors]} text-xs shrink-0`}>
+              {report.urgency}
+            </Badge>
           )}
         </div>
-        <h4 className="font-medium">{report.title}</h4>
-        <p className="text-sm text-gray-600">{report.category}</p>
+        <h4 className="font-medium text-sm sm:text-base break-words">{report.title}</h4>
+        <p className="text-xs sm:text-sm text-gray-600">{report.category}</p>
         {showFullDetails && (
-          <p className="text-xs text-gray-500 mt-1">
+          <p className="text-xs text-gray-500 mt-1 break-words">
             Pelapor: {report.reporter} • {new Date(report.date).toLocaleDateString("id-ID")}
           </p>
         )}
       </div>
-      <Button variant="outline" size="sm" onClick={() => onDetailClick(report.id)}>
+      <Button 
+        variant="outline" 
+        size="sm" 
+        onClick={() => onDetailClick(report.id)}
+        className="w-full sm:w-auto shrink-0 text-xs sm:text-sm"
+      >
         Lihat Detail
       </Button>
     </div>
