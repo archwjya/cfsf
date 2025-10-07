@@ -153,17 +153,24 @@ export function useAdminReports(): AdminReportsHook {
 
   const updateReport = async (id: string, updateData: Partial<Report>): Promise<boolean> => {
     try {
+      // Filter out empty/undefined values to prevent overwriting existing data
+      const filteredUpdateData = Object.fromEntries(
+        Object.entries(updateData).filter(([key, value]) => 
+          value !== undefined && value !== null && value !== ""
+        )
+      )
+
       const response = await fetch(`/api/reports?id=${id}`, {
         method: "PUT",
         headers: {
           "Content-Type": "application/json",
         },
-        body: JSON.stringify(updateData),
+        body: JSON.stringify(filteredUpdateData),
       })
 
       if (response.ok) {
-        // Update local state immediately for better UX
-        setReports((prev) => prev.map((report) => (report.id === id ? { ...report, ...updateData } : report)))
+        // Update local state immediately for better UX - merge with existing data
+        setReports((prev) => prev.map((report) => (report.id === id ? { ...report, ...filteredUpdateData } : report)))
         console.log("[v0] Report updated successfully")
         return true
       } else {
@@ -173,8 +180,13 @@ export function useAdminReports(): AdminReportsHook {
       }
     } catch (error) {
       console.log("[v0] Error updating report:", error)
-      // Still update local state as fallback
-      setReports((prev) => prev.map((report) => (report.id === id ? { ...report, ...updateData } : report)))
+      // Still update local state as fallback - merge with existing data
+      const filteredUpdateData = Object.fromEntries(
+        Object.entries(updateData).filter(([key, value]) => 
+          value !== undefined && value !== null && value !== ""
+        )
+      )
+      setReports((prev) => prev.map((report) => (report.id === id ? { ...report, ...filteredUpdateData } : report)))
       setError("Updated locally - API not available")
       return true
     }

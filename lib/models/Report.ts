@@ -17,7 +17,7 @@ export interface ContactInfo {
 
 export interface Report {
   evidence: any
-  updates: never[]
+  updates: { date: string; message: string }[]
   _id?: ObjectId
   id: string // Custom tracking ID (e.g., LPR-ABC123)
   title: string

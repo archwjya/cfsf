@@ -92,7 +92,7 @@ export async function PUT(request: NextRequest) {
   try {
     const { searchParams } = new URL(request.url)
     const id = searchParams.get("id")
-    const secret = searchParams.get("secret")
+    
     if (!id) {
       throw new ValidationError("Missing report ID", { id: "Report ID is required" })
     }
@@ -124,7 +124,7 @@ export async function PUT(request: NextRequest) {
     // Use the new update validation - only validates fields being updated
     const validation = validateReportUpdate(sanitizedUpdateData)
     
-    if (!validation.isValid && !secret) {
+    if (!validation.isValid) {
       throw new ValidationError("Validation failed", validation.errors)
     }
 
@@ -143,18 +143,22 @@ export async function PUT(request: NextRequest) {
         })
       }
     }
-    var updatedReport: Report | null = null
-    if (!secret) {
-      // normal update
-      updatedReport = await updateReport(id, { ...sanitizedUpdateData, updates })
+    
+    // Filter out undefined, null, and empty string values to ensure proper merging
+    const filteredUpdateData = Object.fromEntries(
+      Object.entries(sanitizedUpdateData).filter(([key, value]) => 
+        value !== undefined && value !== null && value !== ""
+      )
+    )
+    
+    // Add updates array to the filtered data
+    const finalUpdateData = { ...filteredUpdateData, updates }
+    
+    // Update the report with filtered data
+    const updatedReport = await updateReport(id, finalUpdateData)
 
-      if (!updatedReport) {
-        throw new NotFoundError("Report")
-      }
-    } else {
-      // secret = true case
-      updatedReport = await updateReport(id, { ...rawUpdateData, })
-      // or do nothing, or handle it differently, depending on what you want
+    if (!updatedReport) {
+      throw new NotFoundError("Report")
     }
 
 

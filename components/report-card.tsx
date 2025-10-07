@@ -54,6 +54,11 @@ export function ReportCard({ report, onDetailClick, showFullDetails = false }: R
         </div>
         <h4 className="font-medium text-sm sm:text-base break-words">{report.title}</h4>
         <p className="text-xs sm:text-sm text-gray-600">{report.category}</p>
+        {report.description && (
+          <p className="text-xs sm:text-sm text-gray-500 mt-1 break-words line-clamp-2">
+            {report.description}
+          </p>
+        )}
         {showFullDetails && (
           <p className="text-xs text-gray-500 mt-1 break-words">
             Pelapor: {report.reporter} • {new Date(report.date).toLocaleDateString("id-ID")}
