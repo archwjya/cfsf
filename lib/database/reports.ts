@@ -19,7 +19,11 @@ export async function getAllReports(): Promise<Report[]> {
   const db = await getDatabase()
   const reports = db.collection<Report>(ReportCollectionName)
 
-  return reports.find({}).sort({ createdAt: -1 }).toArray()
+  console.log("[REPORTS] Fetching all reports...")
+  const result = await reports.find({}).sort({ createdAt: -1 }).toArray()
+  console.log("[REPORTS] Found", result.length, "reports")
+  
+  return result
 }
 
 export async function getReportById(id: string): Promise<Report | null> {
@@ -66,6 +70,8 @@ export async function getReportStats(): Promise<{
   const db = await getDatabase()
   const reports = db.collection<Report>(ReportCollectionName)
 
+  console.log("[STATS] Getting report statistics...")
+
   const [total, pending, inProgress, resolved, categoryStats, urgencyStats] = await Promise.all([
     reports.countDocuments(),
     reports.countDocuments({ status: "Menunggu" }),
@@ -75,22 +81,33 @@ export async function getReportStats(): Promise<{
     reports.aggregate([{ $group: { _id: "$urgency", count: { $sum: 1 } } }]).toArray(),
   ])
 
+  console.log("[STATS] Raw counts - total:", total, "pending:", pending, "inProgress:", inProgress, "resolved:", resolved)
+  console.log("[STATS] Category stats:", categoryStats)
+  console.log("[STATS] Urgency stats:", urgencyStats)
+
   const byCategory: { [key: string]: number } = {}
   categoryStats.forEach((stat: any) => {
-    byCategory[stat._id] = stat.count
+    if (stat._id && stat.count) {
+      byCategory[stat._id] = stat.count
+    }
   })
 
   const byUrgency: { [key: string]: number } = {}
   urgencyStats.forEach((stat: any) => {
-    byUrgency[stat._id] = stat.count
+    if (stat._id && stat.count) {
+      byUrgency[stat._id] = stat.count
+    }
   })
 
-  return {
-    total,
-    pending,
-    inProgress,
-    resolved,
+  const result = {
+    total: total || 0,
+    pending: pending || 0,
+    inProgress: inProgress || 0,
+    resolved: resolved || 0,
     byCategory,
     byUrgency,
   }
+
+  console.log("[STATS] Final result:", result)
+  return result
 }

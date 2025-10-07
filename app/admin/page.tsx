@@ -540,6 +540,26 @@ export default function AdminPage() {
             </TabsContent>
 
             <TabsContent value="analytics" className="space-y-6">
+              <div className="flex justify-between items-center">
+                <div>
+                  <h3 className="text-lg font-semibold">Analitik Data Laporan</h3>
+                  <p className="text-sm text-gray-600">Data real-time dari sistem laporan</p>
+                </div>
+                <Button 
+                  variant="outline" 
+                  size="sm" 
+                  onClick={() => {
+                    refreshOverview()
+                    refreshReports()
+                  }}
+                  disabled={overviewLoading}
+                  className="flex items-center gap-2"
+                >
+                  <RefreshCw className={`w-4 h-4 ${overviewLoading ? 'animate-spin' : ''}`} />
+                  Refresh Data
+                </Button>
+              </div>
+              
               <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
                 <Card>
                   <CardHeader>

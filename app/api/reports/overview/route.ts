@@ -3,7 +3,12 @@ import { getReportStats, getAllReports } from "@/lib/database/reports"
 
 export async function GET(request: NextRequest) {
   try {
+    console.log("[OVERVIEW] Starting overview data fetch...")
+    
     const [stats, reports] = await Promise.all([getReportStats(), getAllReports()])
+    
+    console.log("[OVERVIEW] Raw stats:", stats)
+    console.log("[OVERVIEW] Reports count:", reports.length)
 
     // Calculate real monthly trends from reports
     const monthNames = [
@@ -37,18 +42,20 @@ export async function GET(request: NextRequest) {
 
     const overview = {
       statistics: {
-        total: stats.total,
-        pending: stats.pending,
-        inProgress: stats.inProgress,
-        resolved: stats.resolved,
+        total: stats.total || 0,
+        pending: stats.pending || 0,
+        inProgress: stats.inProgress || 0,
+        resolved: stats.resolved || 0,
       },
-      categoryDistribution: stats.byCategory,
-      urgencyDistribution: stats.byUrgency,
-      monthlyTrends,
-      recentReports: reports
+      categoryDistribution: stats.byCategory || {},
+      urgencyDistribution: stats.byUrgency || {},
+      monthlyTrends: monthlyTrends || [],
+      recentReports: (reports || [])
         .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime())
         .slice(0, 5),
     }
+
+    console.log("[OVERVIEW] Final overview data:", overview)
 
     return NextResponse.json(overview)
   } catch (error) {

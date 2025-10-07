@@ -51,18 +51,18 @@ export async function POST(request: NextRequest) {
     const collections = await db.listCollections().toArray()
     console.log(`[DANGER] Starting complete data deletion by admin: ${admin.username}`)
 
-    // Clear all collections except users
-    for (const collection of collections) {
-      // Preserve users collection to keep admin accounts
-      if (collection.name === "users") {
-        console.log(`[INFO] Preserving collection: ${collection.name}`)
-        continue
-      }
-
+    // Clear all collections except users and edits (for audit trail)
+    const collectionsToDelete = collections.filter(collection => 
+      collection.name !== "users" && collection.name !== "edits"
+    )
+    
+    for (const collection of collectionsToDelete) {
       console.log(`[DANGER] Clearing collection: ${collection.name}`)
       const result = await db.collection(collection.name).deleteMany({})
       console.log(`[DANGER] Deleted ${result.deletedCount} documents from ${collection.name}`)
     }
+    
+    console.log(`[INFO] Preserved collections: users, edits (audit trail)`)
 
     // Clear evidence files from filesystem
     const fs = require("fs").promises

@@ -153,24 +153,19 @@ export function useAdminReports(): AdminReportsHook {
 
   const updateReport = async (id: string, updateData: Partial<Report>): Promise<boolean> => {
     try {
-      // Filter out empty/undefined values to prevent overwriting existing data
-      const filteredUpdateData = Object.fromEntries(
-        Object.entries(updateData).filter(([key, value]) => 
-          value !== undefined && value !== null && value !== ""
-        )
-      )
-
+      // Only send fields that are actually being updated - don't filter them
+      // The API will handle proper sanitization and merging
       const response = await fetch(`/api/reports?id=${id}`, {
         method: "PUT",
         headers: {
           "Content-Type": "application/json",
         },
-        body: JSON.stringify(filteredUpdateData),
+        body: JSON.stringify(updateData),
       })
 
       if (response.ok) {
         // Update local state immediately for better UX - merge with existing data
-        setReports((prev) => prev.map((report) => (report.id === id ? { ...report, ...filteredUpdateData } : report)))
+        setReports((prev) => prev.map((report) => (report.id === id ? { ...report, ...updateData } : report)))
         console.log("[v0] Report updated successfully")
         return true
       } else {
@@ -181,12 +176,7 @@ export function useAdminReports(): AdminReportsHook {
     } catch (error) {
       console.log("[v0] Error updating report:", error)
       // Still update local state as fallback - merge with existing data
-      const filteredUpdateData = Object.fromEntries(
-        Object.entries(updateData).filter(([key, value]) => 
-          value !== undefined && value !== null && value !== ""
-        )
-      )
-      setReports((prev) => prev.map((report) => (report.id === id ? { ...report, ...filteredUpdateData } : report)))
+      setReports((prev) => prev.map((report) => (report.id === id ? { ...report, ...updateData } : report)))
       setError("Updated locally - API not available")
       return true
     }

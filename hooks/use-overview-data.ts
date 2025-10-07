@@ -41,13 +41,23 @@ export function useOverviewData() {
       setLoading(true)
       setError(null)
       
-      const response = await fetch("/api/reports/overview")
+      // Add cache-busting timestamp to prevent caching issues
+      const timestamp = new Date().getTime()
+      const response = await fetch(`/api/reports/overview?t=${timestamp}`, {
+        cache: 'no-store',
+        headers: {
+          'Cache-Control': 'no-cache, no-store, must-revalidate',
+          'Pragma': 'no-cache',
+          'Expires': '0'
+        }
+      })
       
       if (!response.ok) {
         throw new Error("Failed to fetch overview data")
       }
       
       const overviewData = await response.json()
+      console.log("[OVERVIEW HOOK] Fetched data:", overviewData)
       setData(overviewData)
     } catch (err) {
       console.error("Error fetching overview data:", err)

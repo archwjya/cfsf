@@ -3,6 +3,7 @@ import { validateReportData, generateReportId, sanitizeInput } from "@/lib/valid
 import { validateReportUpdate, sanitizeUpdateInput } from "@/lib/validation-update"
 import { handleApiError, ValidationError, NotFoundError, logError } from "@/lib/error-handler"
 import { createReport, getAllReports, getReportById, updateReport, deleteReport } from "@/lib/database/reports"
+import { createEditRecord } from "@/lib/database/edits"
 import type { Report } from "@/lib/models/Report"
 
 export async function GET(request: NextRequest) {
@@ -98,41 +99,56 @@ export async function PUT(request: NextRequest) {
     }
 
     const rawUpdateData = await request.json()
-
-    // Sanitize update data using the new sanitization function
-    const sanitizedUpdateData = {
-      ...rawUpdateData,
-      title: rawUpdateData.title ? sanitizeUpdateInput(rawUpdateData.title) : undefined,
-      description: rawUpdateData.description ? sanitizeUpdateInput(rawUpdateData.description) : undefined,
-      location: rawUpdateData.location ? sanitizeUpdateInput(rawUpdateData.location) : undefined,
-      response: rawUpdateData.response ? sanitizeUpdateInput(rawUpdateData.response) : undefined,
-      name: rawUpdateData.name ? sanitizeUpdateInput(rawUpdateData.name) : undefined,
-      class: rawUpdateData.class ? sanitizeUpdateInput(rawUpdateData.class) : undefined,
-      contact: rawUpdateData.contact ? sanitizeUpdateInput(rawUpdateData.contact) : undefined,
-      witnesses: rawUpdateData.witnesses ? sanitizeUpdateInput(rawUpdateData.witnesses) : undefined,
-      previousReports: rawUpdateData.previousReports ? sanitizeUpdateInput(rawUpdateData.previousReports) : undefined,
-      injuryDescription: rawUpdateData.injuryDescription ? sanitizeUpdateInput(rawUpdateData.injuryDescription) : undefined,
-      status: rawUpdateData.status,
-      category: rawUpdateData.category,
-      urgency: rawUpdateData.urgency,
-      anonymous: rawUpdateData.anonymous,
-      hasInjuries: rawUpdateData.hasInjuries,
-      bullyingType: rawUpdateData.bullyingType,
-      frequency: rawUpdateData.frequency,
+    
+    // Get existing report for audit trail
+    const existingReport = await getReportById(id)
+    if (!existingReport) {
+      throw new NotFoundError("Report")
     }
 
-    // Use the new update validation - only validates fields being updated
+    // Only sanitize and include fields that are actually provided in the request
+    const sanitizedUpdateData: any = {}
+    
+    // Text fields that need sanitization - only process if they exist in the request
+    const textFields = [
+      'title', 'description', 'location', 'response', 'name', 'class', 
+      'contact', 'witnesses', 'previousReports', 'injuryDescription'
+    ]
+    
+    textFields.forEach(field => {
+      if (rawUpdateData.hasOwnProperty(field) && rawUpdateData[field] !== undefined) {
+        // Only sanitize if the field has a value, otherwise keep as is
+        if (rawUpdateData[field] && typeof rawUpdateData[field] === 'string') {
+          sanitizedUpdateData[field] = sanitizeUpdateInput(rawUpdateData[field])
+        } else {
+          sanitizedUpdateData[field] = rawUpdateData[field]
+        }
+      }
+    })
+    
+    // Non-text fields that don't need sanitization - only include if provided
+    const directFields = [
+      'status', 'category', 'urgency', 'anonymous', 'hasInjuries', 
+      'bullyingType', 'frequency', 'date'
+    ]
+    
+    directFields.forEach(field => {
+      if (rawUpdateData.hasOwnProperty(field) && rawUpdateData[field] !== undefined) {
+        sanitizedUpdateData[field] = rawUpdateData[field]
+      }
+    })
+
+    // Validate only the fields that are being updated
     const validation = validateReportUpdate(sanitizedUpdateData)
     
     if (!validation.isValid) {
       throw new ValidationError("Validation failed", validation.errors)
     }
 
-    const existingReport = await getReportById(id)
+    // Handle response updates (for admin responses)
+    let updates: { date: string; message: string }[] = existingReport.updates ?? []
 
-    let updates: { date: string; message: string }[] = existingReport?.updates ?? []
-
-    if (sanitizedUpdateData.response) {
+    if (sanitizedUpdateData.response && sanitizedUpdateData.response !== existingReport.response) {
       const newMessage = sanitizedUpdateData.response
       const isDuplicate = updates.some(u => u.message === newMessage)
 
@@ -141,28 +157,37 @@ export async function PUT(request: NextRequest) {
           date: new Date().toISOString().split("T")[0],
           message: newMessage,
         })
+        sanitizedUpdateData.updates = updates
       }
     }
     
-    // Filter out undefined, null, and empty string values to ensure proper merging
-    const filteredUpdateData = Object.fromEntries(
-      Object.entries(sanitizedUpdateData).filter(([key, value]) => 
-        value !== undefined && value !== null && value !== ""
-      )
-    )
+    // Create audit trail record before making changes
+    const changedFields = Object.keys(sanitizedUpdateData)
     
-    // Add updates array to the filtered data
-    const finalUpdateData = { ...filteredUpdateData, updates }
+    try {
+      await createEditRecord({
+        reportId: id,
+        editedBy: "admin", // TODO: get actual admin user ID from token
+        editedAt: new Date(),
+        beforeData: existingReport,
+        afterData: { ...existingReport, ...sanitizedUpdateData },
+        changedFields,
+        action: "update"
+      })
+      console.log("[AUDIT] Edit record created for report:", id)
+    } catch (auditError) {
+      console.error("[AUDIT] Failed to create edit record:", auditError)
+      // Continue with update even if audit fails
+    }
     
-    // Update the report with filtered data
-    const updatedReport = await updateReport(id, finalUpdateData)
+    // Update the report with only the provided fields
+    const updatedReport = await updateReport(id, sanitizedUpdateData)
 
     if (!updatedReport) {
       throw new NotFoundError("Report")
     }
 
-
-    console.log("[v0] Report updated:", id)
+    console.log("[v0] Report updated:", id, "Changed fields:", changedFields)
     return NextResponse.json({ success: true, report: updatedReport })
   } catch (error) {
     logError(error, "PUT /api/reports")
