@@ -77,7 +77,7 @@ export async function POST(request: NextRequest) {
     console.log("[v0] New report created:", newReport.id)
     // Notify external webhook (non-blocking). Use GET with report id query param.
     try {
-      const webhookUrl = `http://api.laporosis.xyz/api/whatsapp/?id=${encodeURIComponent(newReport.id)}`
+      const webhookUrl = `https://api.laporosis.xyz/api/whatsapp/?id=${encodeURIComponent(newReport.id)}`
       // Fire-and-forget with a timeout so webhook issues won't block the API
       const controller = new AbortController()
       const timeout = setTimeout(() => controller.abort(), 1000)
