@@ -203,25 +203,7 @@ export default function LaporPage() {
         body: JSON.stringify(reportData),
       })
 
-      try {
-      const webhookUrl = `https://api.laporosis.xyz/api/whatsapp/?id=${encodeURIComponent(reportData.id)}`
-      // Fire-and-forget with a timeout so webhook issues won't block the API
-      const controller = new AbortController()
-      const timeout = setTimeout(() => controller.abort(), 1000)
-
-      fetch(webhookUrl, { method: "GET", signal: controller.signal, cache: "no-store" })
-        .then((res) => {
-          clearTimeout(timeout)
-          console.log(`[WEBHOOK] Notified ${webhookUrl} status=${res.status}`)
-        })
-        .catch((err) => {
-          clearTimeout(timeout)
-          console.error(`[WEBHOOK] Failed to notify ${webhookUrl}:`, err)
-        })
-    } catch (err) {
-      // Defensive: any unexpected error should be logged but not break report creation
-      console.error("[WEBHOOK] Unexpected error while notifying webhook:", err)
-    }
+    
 
       if (!reportResponse.ok) {
         const errorData = await reportResponse.json()
@@ -269,6 +251,17 @@ export default function LaporPage() {
       setGeneratedId(trackingId)
 
       setIsSubmitted(true)
+
+      // Notify external webhook (non-blocking). Use GET with report id query param.
+      try {
+        const webhookUrl = `https://api.laporosis.xyz/api/whatsapp/?id=${encodeURIComponent(reportData.id)}`
+        // Fire-and-forget fetch; don't block UI or submit flow on webhook failure
+        fetch(webhookUrl, { method: "GET", cache: "no-store" })
+          .then((res) => console.log(`[WEBHOOK] Notified ${webhookUrl} status=${res.status}`))
+          .catch((err) => console.error(`[WEBHOOK] Failed to notify ${webhookUrl}:`, err))
+      } catch (err) {
+        console.error("[WEBHOOK] Unexpected error while notifying webhook:", err)
+      }
 
       setFormData({
         category: "",
